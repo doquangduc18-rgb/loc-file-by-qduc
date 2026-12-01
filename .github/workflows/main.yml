@@ -1,0 +1,57 @@
+
+name: Build LOC FILE BY QDUC IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract source ZIP
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          test -n "$ZIP_FILE"
+          mkdir source
+          unzip -q "$ZIP_FILE" -d source
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: source/LocFileByQDUC-iOS
+        run: xcodegen generate
+
+      - name: Build iOS app
+        working-directory: source/LocFileByQDUC-iOS
+        run: |
+          xcodebuild \
+            -project LocFileByQDUC.xcodeproj \
+            -scheme LocFileByQDUC \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        working-directory: source/LocFileByQDUC-iOS
+        run: |
+          APP="build/Build/Products/Release-iphoneos/LocFileByQDUC.app"
+          test -d "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry LOC-FILE-BY-QDUC.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LOC-FILE-BY-QDUC-IPA
+          path: source/LocFileByQDUC-iOS/LOC-FILE-BY-QDUC.ipa
+          if-no-files-found: error
+          retention-days: 7
